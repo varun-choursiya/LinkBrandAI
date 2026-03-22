@@ -20,7 +20,7 @@ def get_jobs(
     current_user: User = Depends(get_current_user),
     db: Session = Depends(get_db),
 ) -> list[JobResponse]:
-    suggestions = recommend_jobs(current_user, payload.location, payload.relevance)
+    suggestions = recommend_jobs(current_user, payload.location, payload.relevance, payload.work_mode, payload.posted_date)
     existing = db.query(Job).filter(Job.user_id == current_user.id).all()
     if not existing:
         for item in suggestions:

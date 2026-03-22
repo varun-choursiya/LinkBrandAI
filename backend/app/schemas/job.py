@@ -1,9 +1,11 @@
-﻿from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field
 
 
 class JobsRequest(BaseModel):
     location: str = Field(default="Remote", max_length=120)
     relevance: str = Field(default="high", pattern="^(high|medium|all)$")
+    work_mode: str = Field(default="all", pattern="^(all|remote|hybrid|onsite)$")
+    posted_date: str = Field(default="all", pattern="^(all|today|3days|week|month)$")
 
 
 class JobResponse(BaseModel):

@@ -12,6 +12,8 @@ class Settings(BaseSettings):
     openai_api_key: str = ""
     openai_model: str = "gpt-4.1-mini"
     frontend_url: str = "http://localhost:3000"
+    frontend_urls: str = ""
+    cors_allow_vercel_preview: bool = True
     upload_dir: str = "uploads"
     max_upload_mb: int = 5
     bootstrap_schema: bool = True
@@ -33,6 +35,13 @@ class Settings(BaseSettings):
     @property
     def upload_path(self) -> Path:
         return Path(self.upload_dir)
+
+    @property
+    def frontend_origin_list(self) -> list[str]:
+        configured = [item.strip() for item in self.frontend_urls.split(",") if item.strip()]
+        if self.frontend_url and self.frontend_url not in configured:
+            configured.append(self.frontend_url)
+        return configured
 
 
 settings = Settings()

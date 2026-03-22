@@ -1,4 +1,4 @@
-﻿export type UserProfile = {
+export type UserProfile = {
   id: number;
   full_name: string;
   email: string;
@@ -84,4 +84,11 @@ export type ProfileAnalysis = {
   missing_skills: string[];
   improvement_tips: string[];
   content_strategy: string[];
+};
+
+export type JobsRequestPayload = {
+  location: string;
+  relevance: string;
+  work_mode: string;
+  posted_date: string;
 };

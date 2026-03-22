@@ -1,5 +1,5 @@
-﻿import { getToken } from "@/lib/storage";
-import type { AuthResponse, GeneratedPost, Job, LinkedInConnectResponse, LinkedInProfileDraft, LinkedInProfileImportResponse, LinkedInPublishResponse, ProfileAnalysis, ResumeAnalysis, UserProfile } from "@/lib/types";
+import { getToken } from "@/lib/storage";
+import type { AuthResponse, GeneratedPost, Job, JobsRequestPayload, LinkedInConnectResponse, LinkedInProfileDraft, LinkedInProfileImportResponse, LinkedInPublishResponse, ProfileAnalysis, ResumeAnalysis, UserProfile } from "@/lib/types";
 
 const API_URL = process.env.NEXT_PUBLIC_API_URL || "http://localhost:8000/api";
 
@@ -48,7 +48,7 @@ export const api = {
     request<GeneratedPost>("/generate-post", { method: "POST", body: JSON.stringify(payload) }),
   publishPostToLinkedin: (payload: { content: string }) =>
     request<LinkedInPublishResponse>("/post-to-linkedin", { method: "POST", body: JSON.stringify(payload) }),
-  jobs: (payload: { location: string; relevance: string }) =>
+  jobs: (payload: JobsRequestPayload) =>
     request<Job[]>("/jobs", { method: "POST", body: JSON.stringify(payload) }),
   analyzeProfile: (payload: { target_role: string }) =>
     request<ProfileAnalysis>("/analyze-profile", { method: "POST", body: JSON.stringify(payload) }),

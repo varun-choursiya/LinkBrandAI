@@ -15,6 +15,8 @@ export function JobsBoard() {
   const [jobs, setJobs] = useState<Job[]>([]);
   const [location, setLocation] = useState("Remote");
   const [relevance, setRelevance] = useState("high");
+  const [workMode, setWorkMode] = useState("all");
+  const [postedDate, setPostedDate] = useState("all");
   const [view, setView] = useState<"grid" | "list">("grid");
   const [error, setError] = useState("");
   const [isPending, startTransition] = useTransition();
@@ -27,7 +29,7 @@ export function JobsBoard() {
     setError("");
     startTransition(async () => {
       try {
-        const data = await api.jobs({ location, relevance });
+        const data = await api.jobs({ location, relevance, work_mode: workMode, posted_date: postedDate });
         setJobs(data);
       } catch (err) {
         setError(err instanceof Error ? err.message : "Unable to fetch jobs");
@@ -43,18 +45,31 @@ export function JobsBoard() {
             <CardDescription>RapidAPI-powered opportunities</CardDescription>
             <CardTitle className="mt-1">Job Recommendations</CardTitle>
           </div>
-          <div className="grid gap-3 sm:grid-cols-2 xl:flex xl:items-center">
+          <div className="grid gap-3 md:grid-cols-2 xl:grid-cols-5 xl:items-center">
             <Input value={location} onChange={(e) => setLocation(e.target.value)} placeholder="Location" />
+            <Select value={workMode} onChange={(e) => setWorkMode(e.target.value)}>
+              <option value="all">All work types</option>
+              <option value="remote">Remote</option>
+              <option value="hybrid">Hybrid</option>
+              <option value="onsite">Onsite</option>
+            </Select>
             <Select value={relevance} onChange={(e) => setRelevance(e.target.value)}>
               <option value="high">High relevance</option>
               <option value="medium">Medium relevance</option>
-              <option value="all">All</option>
+              <option value="all">All relevance</option>
+            </Select>
+            <Select value={postedDate} onChange={(e) => setPostedDate(e.target.value)}>
+              <option value="all">Any time</option>
+              <option value="today">Posted today</option>
+              <option value="3days">Last 3 days</option>
+              <option value="week">Last week</option>
+              <option value="month">Last month</option>
             </Select>
             <div className="flex gap-2">
               <Button variant={view === "grid" ? "default" : "outline"} size="icon" onClick={() => setView("grid")}><LayoutGrid className="h-4 w-4" /></Button>
               <Button variant={view === "list" ? "default" : "outline"} size="icon" onClick={() => setView("list")}><List className="h-4 w-4" /></Button>
+              <Button onClick={loadJobs}>Refresh</Button>
             </div>
-            <Button onClick={loadJobs}>Refresh</Button>
           </div>
         </div>
       </Card>

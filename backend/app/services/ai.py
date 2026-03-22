@@ -1,4 +1,4 @@
-﻿import json
+import json
 import re
 from textwrap import dedent
 from urllib.parse import quote_plus
@@ -22,6 +22,13 @@ ROLE_KEYWORDS = {
     "software developer": {"python", "c++", "javascript", "algorithms", "backend", "api", "git", "problem solving"},
 }
 MAX_JOB_RESULTS = 10
+POSTED_DATE_MAP = {
+    "all": "all",
+    "today": "today",
+    "3days": "3days",
+    "week": "week",
+    "month": "month",
+}
 
 
 def _get_client() -> OpenAI | None:
@@ -175,6 +182,12 @@ def analyze_profile(user: User, target_role: str) -> AnalyzeProfileResponse:
     )
 
 
+def _build_job_search_url(title: str, company: str, location: str) -> str:
+    keywords = quote_plus(f"{title} {company}".strip())
+    job_location = quote_plus((location or "Remote").strip())
+    return f"https://www.linkedin.com/jobs/search/?keywords={keywords}&location={job_location}"
+
+
 def _score_job(job: dict, user_skills: set[str]) -> dict:
     text = " ".join(
         [
@@ -188,6 +201,9 @@ def _score_job(job: dict, user_skills: set[str]) -> dict:
     relevant_skills = [skill for skill in user_skills if len(skill) > 2][:12]
     missing = [skill for skill in relevant_skills if skill not in matched][:3]
     match_percent = min(97, max(55, 58 + len(matched) * 10 - len(missing) * 2))
+
+    if not job.get("apply_url"):
+        job["apply_url"] = _build_job_search_url(job.get("title", "Job"), job.get("company", ""), job.get("location", "Remote"))
 
     job["match_percent"] = match_percent
     job["missing_skills"] = missing
@@ -205,77 +221,91 @@ def _job_is_relevant(job: dict, preferred_roles: list[str], user_skills: set[str
     return len({skill for skill in user_skills if skill in text}) >= 2
 
 
-def _fallback_jobs(user: User, location: str, relevance: str) -> list[dict]:
+def _work_mode_matches(job: dict, work_mode: str) -> bool:
+    if work_mode == "all":
+        return True
+    location_text = str(job.get("location", "")).lower()
+    description_text = str(job.get("description", "")).lower()
+    combined = f"{location_text} {description_text}"
+    if work_mode == "remote":
+        return "remote" in combined
+    if work_mode == "hybrid":
+        return "hybrid" in combined
+    if work_mode == "onsite":
+        return all(keyword not in combined for keyword in ["remote", "hybrid"])
+    return True
+
+
+def _apply_filters(jobs: list[dict], relevance: str, work_mode: str) -> list[dict]:
+    filtered = [job for job in jobs if _work_mode_matches(job, work_mode)]
+    if relevance == "high":
+        filtered = [job for job in filtered if job["match_percent"] >= 70]
+    elif relevance == "medium":
+        filtered = [job for job in filtered if job["match_percent"] >= 60]
+    return filtered[:MAX_JOB_RESULTS]
+
+
+def _fallback_jobs(user: User, location: str, relevance: str, work_mode: str) -> list[dict]:
     jobs = [
         {
             "title": "Data Analyst Intern",
             "company": "InsightGrid",
             "location": location,
             "description": "Work with SQL, dashboards, stakeholder reporting, and business intelligence workflows.",
-            "apply_url": "https://www.linkedin.com/jobs/",
         },
         {
             "title": "Machine Learning Intern",
             "company": "ModelNest",
             "location": "Remote",
             "description": "Support model experimentation, Python pipelines, TensorFlow workflows, and applied ML use cases.",
-            "apply_url": "https://www.linkedin.com/jobs/",
         },
         {
             "title": "Frontend Developer Intern",
             "company": "PixelSprint",
             "location": "Hybrid",
             "description": "Build responsive UI with HTML, CSS, and frontend product collaboration.",
-            "apply_url": "https://www.linkedin.com/jobs/",
         },
         {
             "title": "Business Intelligence Analyst",
             "company": "DashFlow",
             "location": location,
             "description": "Create reporting layers, visualize performance data, and turn complex datasets into decisions.",
-            "apply_url": "https://www.linkedin.com/jobs/",
         },
         {
             "title": "Junior Data Scientist",
             "company": "SignalMind",
             "location": location,
             "description": "Build predictive models, analyze datasets, and support AI experimentation with Python and SQL.",
-            "apply_url": "https://www.linkedin.com/jobs/",
         },
         {
             "title": "Python Developer Intern",
             "company": "CodeRiver",
             "location": "Remote",
             "description": "Develop backend scripts, data workflows, and automation features using Python.",
-            "apply_url": "https://www.linkedin.com/jobs/",
         },
         {
             "title": "Analytics Intern",
             "company": "MetricLoop",
             "location": location,
             "description": "Work on reporting, dashboards, trend analysis, and decision-support systems.",
-            "apply_url": "https://www.linkedin.com/jobs/",
         },
         {
             "title": "SQL Developer",
             "company": "DataDock",
             "location": location,
             "description": "Write queries, manage relational datasets, and support business reporting pipelines.",
-            "apply_url": "https://www.linkedin.com/jobs/",
         },
         {
             "title": "Computer Vision Intern",
             "company": "VisionArc",
             "location": "Remote",
             "description": "Experiment with machine learning pipelines and visual AI prototypes.",
-            "apply_url": "https://www.linkedin.com/jobs/",
         },
         {
             "title": "BI Analyst Intern",
             "company": "ChartWorks",
             "location": location,
             "description": "Transform data into business insights using dashboards, KPIs, and stakeholder reports.",
-            "apply_url": "https://www.linkedin.com/jobs/",
         },
     ]
 
@@ -284,9 +314,7 @@ def _fallback_jobs(user: User, location: str, relevance: str) -> list[dict]:
     scored = [_score_job(job, user_skills) for job in jobs]
     scored = [job for job in scored if _job_is_relevant(job, preferred_roles, user_skills)]
     scored.sort(key=lambda item: (item.get("match_percent", 0), item.get("_match_hits", 0)), reverse=True)
-    if relevance == "high":
-        scored = [job for job in scored if job["match_percent"] >= 70]
-    return scored[:MAX_JOB_RESULTS]
+    return _apply_filters(scored, relevance, work_mode)
 
 
 def _parse_rapidapi_jobs(payload: object) -> list[dict]:
@@ -299,7 +327,7 @@ def _parse_rapidapi_jobs(payload: object) -> list[dict]:
     return []
 
 
-def recommend_jobs(user: User, location: str, relevance: str) -> list[dict]:
+def recommend_jobs(user: User, location: str, relevance: str, work_mode: str = "all", posted_date: str = "all") -> list[dict]:
     user_skills = _user_skill_tokens(user)
     preferred_roles = _infer_target_roles(user_skills, user.primary_role)
 
@@ -307,7 +335,11 @@ def recommend_jobs(user: User, location: str, relevance: str) -> list[dict]:
         try:
             primary_role = user.primary_role or preferred_roles[0]
             query = quote_plus(f"{primary_role} jobs in {location}".strip())
-            url = settings.rapidapi_jobs_url.format(query=query, location=quote_plus(location))
+            url = settings.rapidapi_jobs_url.format(
+                query=query,
+                location=quote_plus(location),
+                date_posted=POSTED_DATE_MAP.get(posted_date, "all"),
+            )
             response = httpx.get(
                 url,
                 headers={
@@ -340,10 +372,8 @@ def recommend_jobs(user: User, location: str, relevance: str) -> list[dict]:
             jobs = [job for job in jobs if _job_is_relevant(job, preferred_roles, user_skills)]
             if jobs:
                 jobs.sort(key=lambda item: (item.get("match_percent", 0), item.get("_match_hits", 0)), reverse=True)
-                if relevance == "high":
-                    jobs = [job for job in jobs if job["match_percent"] >= 70]
-                return jobs[:MAX_JOB_RESULTS]
+                return _apply_filters(jobs, relevance, work_mode)
         except Exception:
             pass
 
-    return _fallback_jobs(user, location, relevance)
+    return _fallback_jobs(user, location, relevance, work_mode)
