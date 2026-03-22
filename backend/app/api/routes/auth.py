@@ -1,9 +1,10 @@
-﻿from fastapi import APIRouter, Depends, HTTPException, Query
+from fastapi import APIRouter, Depends, HTTPException, Query
 from fastapi.responses import RedirectResponse
 from sqlalchemy.orm import Session
 
 from app.api.deps import get_current_user
 from app.core.config import settings
+from app.core.rate_limit import rate_limit
 from app.db.session import get_db
 from app.models.user import User
 from app.schemas.auth import AuthResponse, LinkedInConnectResponse, LoginRequest, SignupRequest
@@ -12,15 +13,16 @@ from app.services.linkedin import build_authorization_url, exchange_code_for_use
 from app.services.user import build_user_profile
 
 router = APIRouter()
+auth_limiter = rate_limit("auth", settings.auth_rate_limit_requests, settings.auth_rate_limit_window_seconds)
 
 
-@router.post("/signup", response_model=AuthResponse)
+@router.post("/signup", response_model=AuthResponse, dependencies=[Depends(auth_limiter)])
 def signup(payload: SignupRequest, db: Session = Depends(get_db)) -> AuthResponse:
     user, token = signup_user(db, payload)
     return AuthResponse(access_token=token, user=build_user_profile(db, user))
 
 
-@router.post("/login", response_model=AuthResponse)
+@router.post("/login", response_model=AuthResponse, dependencies=[Depends(auth_limiter)])
 def login(payload: LoginRequest, db: Session = Depends(get_db)) -> AuthResponse:
     user, token = login_user(db, payload)
     return AuthResponse(access_token=token, user=build_user_profile(db, user))

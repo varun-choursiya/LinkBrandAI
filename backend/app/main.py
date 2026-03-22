@@ -1,4 +1,4 @@
-﻿from fastapi import FastAPI
+from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 
 from app import models  # noqa: F401
@@ -8,8 +8,11 @@ from app.db.base import Base
 from app.db.migrations import run_startup_migrations
 from app.db.session import engine
 
-Base.metadata.create_all(bind=engine)
-run_startup_migrations(engine)
+if settings.bootstrap_schema:
+    Base.metadata.create_all(bind=engine)
+
+if settings.run_startup_migrations_on_boot:
+    run_startup_migrations(engine)
 
 app = FastAPI(title=settings.app_name)
 

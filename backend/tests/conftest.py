@@ -25,7 +25,8 @@ if "email_validator" not in sys.modules:
         pass
 
     def validate_email(email, *args, **kwargs):
-        return types.SimpleNamespace(email=email, normalized=email)
+        local_part = email.split("@", 1)[0] if "@" in email else email
+        return types.SimpleNamespace(email=email, normalized=email, local_part=local_part)
 
     email_validator.EmailNotValidError = EmailNotValidError
     email_validator.validate_email = validate_email

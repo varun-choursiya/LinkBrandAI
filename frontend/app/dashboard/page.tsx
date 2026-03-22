@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState, useTransition } from "react";
+import { Suspense, useEffect, useState, useTransition } from "react";
 import { useSearchParams } from "next/navigation";
 
 import { LinkedInProfileUploader } from "@/components/dashboard/linkedin-profile-uploader";
@@ -12,7 +12,7 @@ import { api } from "@/lib/api";
 import type { UserProfile } from "@/lib/types";
 import { formatNumber } from "@/lib/utils";
 
-export default function DashboardPage() {
+function DashboardContent() {
   const [user, setUser] = useState<UserProfile | null>(null);
   const [message, setMessage] = useState("");
   const [linking, startLinking] = useTransition();
@@ -63,7 +63,7 @@ export default function DashboardPage() {
             <StatsCard label="Activity Score" value={`${user.activity_score}/100`} delta="Profile quality signal" />
           </div>
           <SuggestionsPanel />
-          {(primaryRole || linkedinAbout || linkedinSkills.length > 0) ? (
+          {primaryRole || linkedinAbout || linkedinSkills.length > 0 ? (
             <div className="grid gap-6 xl:grid-cols-[0.8fr_1.2fr_1fr]">
               <div className="rounded-3xl border border-border bg-card/85 p-6 shadow-panel">
                 <h3 className="text-lg font-semibold text-foreground">Primary Role</h3>
@@ -86,5 +86,13 @@ export default function DashboardPage() {
         </div>
       ) : null}
     </AppShell>
+  );
+}
+
+export default function DashboardPage() {
+  return (
+    <Suspense fallback={<AppShell><div className="rounded-2xl border border-border bg-card/80 px-4 py-3 text-sm text-foreground">Loading dashboard...</div></AppShell>}>
+      <DashboardContent />
+    </Suspense>
   );
 }

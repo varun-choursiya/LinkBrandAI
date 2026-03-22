@@ -1,14 +1,7 @@
-﻿from app.models.user import User
+from app.models.post import Post
+from app.models.skill import Skill
+from app.models.user import User
 from app.services.user import build_user_profile
-
-
-class DummySkill:
-    def __init__(self, name):
-        self.name = name
-
-
-class DummyPost:
-    pass
 
 
 def test_build_user_profile_prefers_clean_role_and_education_fallback():
@@ -23,8 +16,8 @@ def test_build_user_profile_prefers_clean_role_and_education_fallback():
         linkedin_skills="Python|SQL|Machine Learning",
         linkedin_about="Focused on analytics and machine learning.",
     )
-    user.skills = [DummySkill("Python")]
-    user.posts = [DummyPost()]
+    user.skills = [Skill(name="Python", category="general", user_id=5)]
+    user.posts = [Post(topic="Test", tone="professional", content="Body", hashtags="", user_id=5)]
 
     profile = build_user_profile(None, user)
 

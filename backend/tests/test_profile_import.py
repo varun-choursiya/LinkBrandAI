@@ -1,5 +1,6 @@
-﻿import tempfile
+import shutil
 from pathlib import Path
+from uuid import uuid4
 
 from app.models.user import User
 from app.schemas.user import LinkedInProfileSaveRequest
@@ -17,6 +18,12 @@ class DummySession:
         return None
 
 
+def _make_workspace_tmpdir() -> Path:
+    path = Path("backend/uploads/test_tmp") / uuid4().hex
+    path.mkdir(parents=True, exist_ok=True)
+    return path
+
+
 def test_build_profile_import_preview_extracts_clean_fields(monkeypatch):
     sample_text = """
 Varun Choursiya
@@ -32,9 +39,10 @@ Sushila Devi Bansal College of Engineering Bachelor of Technology (B.Tech)
 """.strip()
 
     user = User(id=7, full_name="Varun Choursiya", email="varun@example.com", hashed_password="x")
+    tmpdir = _make_workspace_tmpdir()
 
-    with tempfile.TemporaryDirectory() as tmpdir:
-        monkeypatch.setattr(service.settings, "upload_dir", tmpdir)
+    try:
+        monkeypatch.setattr(service.settings, "upload_dir", str(tmpdir))
         monkeypatch.setattr(service, "_extract_pdf_text", lambda content: sample_text)
         draft = service.build_profile_import_preview(b"fake-pdf", "Profile.pdf", user)
 
@@ -45,6 +53,8 @@ Sushila Devi Bansal College of Engineering Bachelor of Technology (B.Tech)
         assert "Machine Learning" in draft.skills
         assert draft.about and "passionate Computer Science student".lower() in draft.about.lower()
         assert Path(tmpdir, f"{draft.draft_id}.pdf").exists()
+    finally:
+        shutil.rmtree(tmpdir, ignore_errors=True)
 
 
 def test_save_profile_import_persists_reviewed_values(monkeypatch):
@@ -56,9 +66,10 @@ def test_save_profile_import_persists_reviewed_values(monkeypatch):
         about="Focused on building data-driven products.",
         skills=["Python", "SQL", "Machine Learning"],
     )
+    tmpdir = _make_workspace_tmpdir()
 
-    with tempfile.TemporaryDirectory() as tmpdir:
-        monkeypatch.setattr(service.settings, "upload_dir", tmpdir)
+    try:
+        monkeypatch.setattr(service.settings, "upload_dir", str(tmpdir))
         draft_path = Path(tmpdir, f"{payload.draft_id}.pdf")
         draft_path.write_bytes(b"draft")
 
@@ -70,3 +81,5 @@ def test_save_profile_import_persists_reviewed_values(monkeypatch):
         assert user.linkedin_profile_document_uploaded is True
         assert user.linkedin_profile_document_path
         assert Path(user.linkedin_profile_document_path).exists()
+    finally:
+        shutil.rmtree(tmpdir, ignore_errors=True)
