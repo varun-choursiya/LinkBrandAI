@@ -26,7 +26,12 @@ def get_current_user(db: Session = Depends(get_db), token: str = Depends(oauth2_
     except JWTError as exc:
         raise credentials_exception from exc
 
-    user = db.query(User).filter(User.id == int(subject)).first()
+    try:
+        user_id = int(subject)
+    except (TypeError, ValueError) as exc:
+        raise credentials_exception from exc
+
+    user = db.query(User).filter(User.id == user_id).first()
     if user is None:
         raise credentials_exception
     return user

@@ -245,6 +245,32 @@ def _apply_filters(jobs: list[dict], relevance: str, work_mode: str) -> list[dic
     return filtered[:MAX_JOB_RESULTS]
 
 
+def _job_identity(job: dict) -> tuple[str, str, str, str]:
+    apply_url = str(job.get("apply_url") or "").strip().lower()
+    title = re.sub(r"\s+", " ", str(job.get("title") or "").strip().lower())
+    company = re.sub(r"\s+", " ", str(job.get("company") or "").strip().lower())
+    location = re.sub(r"\s+", " ", str(job.get("location") or "").strip().lower())
+    return (apply_url, title, company, location)
+
+
+def _dedupe_jobs(jobs: list[dict]) -> list[dict]:
+    unique: dict[tuple[str, str, str, str], dict] = {}
+    for job in jobs:
+        key = _job_identity(job)
+        existing = unique.get(key)
+        if not existing or (
+            job.get("match_percent", 0),
+            job.get("_match_hits", 0),
+            len(str(job.get("description") or "")),
+        ) > (
+            existing.get("match_percent", 0),
+            existing.get("_match_hits", 0),
+            len(str(existing.get("description") or "")),
+        ):
+            unique[key] = job
+    return list(unique.values())
+
+
 def _fallback_jobs(user: User, location: str, relevance: str, work_mode: str) -> list[dict]:
     jobs = [
         {
@@ -313,6 +339,7 @@ def _fallback_jobs(user: User, location: str, relevance: str, work_mode: str) ->
     preferred_roles = _infer_target_roles(user_skills, user.primary_role)
     scored = [_score_job(job, user_skills) for job in jobs]
     scored = [job for job in scored if _job_is_relevant(job, preferred_roles, user_skills)]
+    scored = _dedupe_jobs(scored)
     scored.sort(key=lambda item: (item.get("match_percent", 0), item.get("_match_hits", 0)), reverse=True)
     return _apply_filters(scored, relevance, work_mode)
 
@@ -371,6 +398,7 @@ def recommend_jobs(user: User, location: str, relevance: str, work_mode: str = "
                 )
             jobs = [job for job in jobs if _job_is_relevant(job, preferred_roles, user_skills)]
             if jobs:
+                jobs = _dedupe_jobs(jobs)
                 jobs.sort(key=lambda item: (item.get("match_percent", 0), item.get("_match_hits", 0)), reverse=True)
                 return _apply_filters(jobs, relevance, work_mode)
         except Exception:

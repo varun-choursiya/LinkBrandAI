@@ -3,6 +3,28 @@ import type { AuthResponse, GeneratedPost, Job, JobsRequestPayload, LinkedInConn
 
 const API_URL = process.env.NEXT_PUBLIC_API_URL || "http://localhost:8000/api";
 
+async function getErrorMessage(response: Response): Promise<string> {
+  const fallback = response.status === 401 ? "Please sign in again to continue." : "Request failed";
+
+  try {
+    const payload = await response.clone().json();
+    if (typeof payload?.detail === "string") {
+      return payload.detail;
+    }
+    if (Array.isArray(payload?.detail)) {
+      return payload.detail.map((item: { msg?: string }) => item?.msg).filter(Boolean).join(", ") || fallback;
+    }
+    if (typeof payload?.message === "string") {
+      return payload.message;
+    }
+  } catch {
+    const message = await response.text();
+    return message || fallback;
+  }
+
+  return fallback;
+}
+
 async function request<T>(path: string, options: RequestInit = {}, auth = true): Promise<T> {
   const headers = new Headers(options.headers || {});
   headers.set("Accept", "application/json");
@@ -23,8 +45,7 @@ async function request<T>(path: string, options: RequestInit = {}, auth = true):
   });
 
   if (!response.ok) {
-    const message = await response.text();
-    throw new Error(message || "Request failed");
+    throw new Error(await getErrorMessage(response));
   }
 
   return response.json() as Promise<T>;
